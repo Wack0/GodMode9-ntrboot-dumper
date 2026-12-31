@@ -718,12 +718,23 @@ bool NTR_Secure_Init (u8* header, u8* sa_copy, u32 CartID, int iCardDevice)
     u32 cardControl13 = *((vu32*)(void*)&header[0x60]);
     u32 cardControlBF = *((vu32*)(void*)&header[0x64]);
     u16 readTimeout = *((vu16*)(void*)&header[0x6E]);
+
+#if !USE_TWL_FIRM
+    // CTR ntrboot cart headers have the wrong ROMCTRL values
+    // N's reading code for this (in boot9 and the FIRM) hardcodes the correct ones
+    if (cardControl13 == 0x586000 && cardControlBF == 0x1808F8 && readTimeout == 0x51E) {
+        cardControl13 = 0x416657;
+        cardControlBF = 0x81808f8;
+        readTimeout = 0xd7e;
+    }
+#endif
+
     u32 nds9Offset = *((vu32*)(void*)&header[0x20]);
     u8 deviceType = header[0x13];
     int nCardHash = sizeof (iCardHash) / sizeof (iCardHash[0]);
     u32 flagsKey1=NTRCARD_ACTIVATE|NTRCARD_nRESET|(cardControl13&(NTRCARD_WR|NTRCARD_CLK_SLOW))|((cardControlBF&(NTRCARD_CLK_SLOW|NTRCARD_DELAY1(0x1FFF)))+((cardControlBF&NTRCARD_DELAY2(0x3F))>>16));
     u32 flagsSec=(cardControlBF&(NTRCARD_CLK_SLOW|NTRCARD_DELAY1(0x1FFF)|NTRCARD_DELAY2(0x3F)))|NTRCARD_ACTIVATE|NTRCARD_nRESET|NTRCARD_SEC_EN|NTRCARD_SEC_DAT;
-
+    
     if (iCardDevice) return false;
     iGameCode = *((vu32*)(void*)&header[0x0C]);
     ReadDataFlags = cardControl13 & ~ NTRCARD_BLK_SIZE(7);
